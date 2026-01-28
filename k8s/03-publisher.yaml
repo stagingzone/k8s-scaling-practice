@@ -1,0 +1,39 @@
+# Publisher - sends messages every 15 seconds to trigger auto-scaling
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: publisher
+  namespace: keda-learning
+spec:
+  replicas: 0 # Start with 0, scale to 1 to start publishing
+  selector:
+    matchLabels:
+      app: publisher
+  template:
+    metadata:
+      labels:
+        app: publisher
+    spec:
+      containers:
+        - name: publisher
+          image: publisher:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: RABBITMQ_HOST
+              value: "rabbitmq"
+            - name: RABBITMQ_USER
+              value: "guest"
+            - name: RABBITMQ_PASS
+              value: "guest"
+            - name: QUEUE_NAME
+              value: "task_queue"
+            - name: EXCHANGE_NAME
+              value: "messages"
+            - name: ROUTING_KEY
+              value: "task"
+            - name: MESSAGE_COUNT
+              value: "15"
+            - name: INTERVAL_SECONDS
+              value: "15"

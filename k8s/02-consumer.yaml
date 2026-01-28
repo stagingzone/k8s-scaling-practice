@@ -1,0 +1,55 @@
+# Consumer Deployment with KEDA Scaler
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: consumer
+  namespace: keda-learning
+spec:
+  replicas: 1 # KEDA will manage this
+  selector:
+    matchLabels:
+      app: consumer
+  template:
+    metadata:
+      labels:
+        app: consumer
+    spec:
+      containers:
+        - name: consumer
+          image: consumer:v4
+          imagePullPolicy: IfNotPresent # Try local first, works with Docker Desktop
+          env:
+            - name: RABBITMQ_URL
+              value: "amqp://guest:guest@rabbitmq:5672/"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"
+---
+# KEDA ScaledObject - Scales based on RabbitMQ queue depth
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: consumer-scaler
+  namespace: keda-learning
+spec:
+  scaleTargetRef:
+    name: consumer
+  minReplicaCount: 1 # Minimum 1 pod
+  maxReplicaCount: 3 # Maximum 3 pods
+  pollingInterval: 15 # Check queue depth every 15 seconds
+  cooldownPeriod: 60 # Wait 60 seconds before scaling down
+  triggers:
+    - type: rabbitmq
+      metadata:
+        host: amqp://guest:guest@rabbitmq.keda-learning.svc.cluster.local:5672/
+        queueName: task_queue
+        mode: QueueLength
+        value: "10" # Scale up when queue has 10+ messages
